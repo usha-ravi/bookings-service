@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | Bookings Service</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+<main class="page-shell">
+    <section class="login-shell card">
+        <div class="hero">
+            <p class="muted">Workflow demo</p>
+            <h1>Bookings approval portal</h1>
+            <p class="muted">Login with a seeded account to create tasks and process approvals.</p>
+        </div>
+
+        <div th:if="${param.error}" class="error-box">Invalid username or password.</div>
+        <div th:if="${param.logout}" class="notice">You have been logged out.</div>
+
+        <form th:action="@{/login}" method="post" class="grid">
+            <label>
+                <span>Username</span>
+                <input type="text" name="username" placeholder="manager" required>
+            </label>
+            <label>
+                <span>Password</span>
+                <input type="password" name="password" placeholder="manager123" required>
+            </label>
+            <button type="submit" class="button button-primary">Login</button>
+        </form>
+
+        <div style="margin-top: 22px;">
+            <p class="muted" style="margin-bottom: 8px;">Demo accounts</p>
+            <p class="muted" style="margin: 0;">admin / admin123, manager / manager123, analyst / user123, operator / user123</p>
+        </div>
+    </section>
+</main>
+</body>
+</html>

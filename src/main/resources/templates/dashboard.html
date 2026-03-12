@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | Bookings Service</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+    <script defer th:src="@{/js/dashboard.js}"></script>
+</head>
+<body>
+<main class="page-shell">
+    <div class="container">
+        <section class="header-bar hero">
+            <div>
+                <p class="muted" th:text="'Logged in as ' + ${currentUser.name} + ' (' + ${currentUser.role} + ')'">Logged in user</p>
+                <h1 style="margin: 0;">Task and booking dashboard</h1>
+                <p class="muted">Create tasks, review workflow status, and approve or reject pending items.</p>
+            </div>
+            <div class="toolbar">
+                <a class="button-link button-secondary" th:href="@{/h2-console}" target="_blank" rel="noreferrer">H2 Console</a>
+                <form th:action="@{/logout}" method="post">
+                    <button type="submit" class="button button-primary">Logout</button>
+                </form>
+            </div>
+        </section>
+
+        <div th:if="${message}" class="notice" th:text="${message}">Task updated.</div>
+
+        <section class="grid stats-grid" style="margin-bottom: 24px;">
+            <article class="card stat-card">
+                <p class="muted">Pending</p>
+                <h2 th:text="${pendingCount}">0</h2>
+            </article>
+            <article class="card stat-card">
+                <p class="muted">Approved</p>
+                <h2 th:text="${approvedCount}">0</h2>
+            </article>
+            <article class="card stat-card">
+                <p class="muted">Rejected</p>
+                <h2 th:text="${rejectedCount}">0</h2>
+            </article>
+        </section>
+
+        <section class="grid" style="grid-template-columns: 1.1fr 1.4fr; align-items: start;">
+            <article class="card panel">
+                <div class="section-title">
+                    <h2 style="margin: 0;">Create Task / Booking</h2>
+                    <p class="muted">Every new request starts in `PENDING` and needs manager approval.</p>
+                </div>
+
+                <form th:action="@{/tasks}" method="post" th:object="${taskForm}" class="grid">
+                    <div class="form-grid">
+                        <label>
+                            <span>Title</span>
+                            <input type="text" th:field="*{title}" placeholder="Quarterly booking review">
+                        </label>
+                        <label>
+                            <span>Assigned User</span>
+                            <select th:field="*{assignedUserId}">
+                                <option value="">Select user</option>
+                                <option th:each="user : ${users}" th:value="${user.id}" th:text="${user.name + ' (' + user.role + ')'}"></option>
+                            </select>
+                        </label>
+                        <label>
+                            <span>Date / Time</span>
+                            <input type="datetime-local" th:field="*{taskDateTime}">
+                        </label>
+                        <label>
+                            <span>Priority</span>
+                            <select th:field="*{priority}">
+                                <option value="">Select priority</option>
+                                <option th:each="priority : ${priorities}" th:value="${priority}" th:text="${priority}"></option>
+                            </select>
+                        </label>
+                    </div>
+                    <label>
+                        <span>Description</span>
+                        <textarea th:field="*{description}" placeholder="Describe the task or booking details"></textarea>
+                    </label>
+
+                    <div class="error-box" th:if="${#fields.hasAnyErrors()}">
+                        <p th:each="err : ${#fields.errors('*')}" th:text="${err}" style="margin: 0 0 4px;">Validation error</p>
+                    </div>
+
+                    <div class="form-actions">
+                        <span class="muted">Managers and admins can approve or reject after creation.</span>
+                        <button type="submit" class="button button-primary">Create request</button>
+                    </div>
+                </form>
+            </article>
+
+            <article class="card panel">
+                <div class="header-bar">
+                    <div>
+                        <h2 style="margin: 0;">Task List</h2>
+                        <p class="muted">Filter by status and sort by date or priority.</p>
+                    </div>
+                    <form th:action="@{/api/tasks/export}" method="get" class="inline">
+                        <input type="hidden" name="status" th:value="${selectedStatus}">
+                        <input type="hidden" name="sort" th:value="${selectedSort}">
+                        <button type="submit" class="button button-secondary">Export CSV</button>
+                    </form>
+                </div>
+
+                <form th:action="@{/dashboard}" method="get" class="toolbar" style="margin: 16px 0 12px;">
+                    <label style="min-width: 200px;">
+                        <span>Status</span>
+                        <select name="status" data-autosubmit>
+                            <option value="">All</option>
+                            <option th:each="entry : ${statuses}"
+                                    th:value="${entry}"
+                                    th:text="${entry}"
+                                    th:selected="${selectedStatus == entry}"></option>
+                        </select>
+                    </label>
+                    <label style="min-width: 200px;">
+                        <span>Sort</span>
+                        <select name="sort" data-autosubmit>
+                            <option value="date" th:selected="${selectedSort == 'date'}">Date</option>
+                            <option value="priority" th:selected="${selectedSort == 'priority'}">Priority</option>
+                        </select>
+                    </label>
+                </form>
+
+                <div style="overflow-x: auto;">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Title</th>
+                            <th>Status</th>
+                            <th>Description</th>
+                            <th>Priority</th>
+                            <th>Assigned</th>
+                            <th>Scheduled</th>
+                            <th>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="task : ${tasks}">
+                            <td>
+                                <strong th:text="${task.title}">Task title</strong>
+                                <div class="muted" th:text="'Created by ' + ${task.createdBy.name}">Created by</div>
+                            </td>
+                            <td>
+                                <span class="badge"
+                                      th:classappend="${task.status.name() == 'PENDING' ? ' badge-pending' : (task.status.name() == 'APPROVED' ? ' badge-approved' : ' badge-rejected')}"
+                                      th:text="${task.status}">PENDING</span>
+                            </td>
+                            <td th:text="${task.description}">Description</td>
+                            <td>
+                                <span class="badge"
+                                      th:classappend="${task.priority.name() == 'HIGH' ? ' badge-high' : (task.priority.name() == 'MEDIUM' ? ' badge-medium' : ' badge-low')}"
+                                      th:text="${task.priority}">HIGH</span>
+                            </td>
+                            <td th:text="${task.assignedUser.name}">Assigned user</td>
+                            <td th:text="${#temporals.format(task.taskDateTime, 'dd MMM yyyy HH:mm')}">12 Mar 2026 10:00</td>
+                            <td>
+                                <div th:if="${isManager and task.status.name() == 'PENDING'}" class="toolbar">
+                                    <form th:action="@{'/tasks/' + ${task.id} + '/decision'}" method="post">
+                                        <input type="hidden" name="decision" value="APPROVED">
+                                        <button type="submit" class="button button-primary">Approve</button>
+                                    </form>
+                                    <form th:action="@{'/tasks/' + ${task.id} + '/decision'}" method="post">
+                                        <input type="hidden" name="decision" value="REJECTED">
+                                        <button type="submit" class="button button-danger">Reject</button>
+                                    </form>
+                                </div>
+                                <span th:if="${!isManager or task.status.name() != 'PENDING'}" class="muted">No action</span>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(tasks)}">
+                            <td colspan="7" class="muted">No tasks match the selected filters.</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+        </section>
+
+        <section class="card panel" style="margin-top: 24px;">
+            <div class="section-title">
+                <h2 style="margin: 0;">Calendar View</h2>
+                <p class="muted">Simple booking calendar grouped by scheduled date.</p>
+            </div>
+            <div class="calendar-grid">
+                <article class="calendar-day" th:each="entry : ${calendarEntries}">
+                    <strong th:text="${#temporals.format(entry.key, 'dd MMM yyyy')}">12 Mar 2026</strong>
+                    <ul>
+                        <li th:each="task : ${entry.value}"
+                            th:text="${#temporals.format(task.taskDateTime, 'HH:mm') + ' - ' + task.title + ' (' + task.status + ')'}">
+                            10:00 - Review booking (PENDING)
+                        </li>
+                    </ul>
+                </article>
+                <p th:if="${#maps.isEmpty(calendarEntries)}" class="muted">No tasks available for the calendar.</p>
+            </div>
+        </section>
+    </div>
+</main>
+</body>
+</html>
